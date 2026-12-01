@@ -12,4 +12,6 @@ repository = "https://github.com/asmrsh/asm-toml"
 license = "MIT"
 
 [dependencies]
-asmr-std = "^0.2"
+sys-linux = "^0.1"
+asm-mem = "^0.1"
+asmr-std = "^0.3"
