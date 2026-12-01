@@ -1,17 +1,17 @@
 [package]
-name = "asm-toml"
-version = "0.1.1"
+name = "toml"
+version = "0.2.0"
 kind = "lib"
 arch = ["x86_64"]
 os = ["linux"]
 abi = "sysv"
 assembler = "gas"
-symbol_prefix = "asm_toml_"
+symbol_prefix = "toml_"
 description = "Minimal TOML parser in pure x86_64 Linux GAS assembly (zero libc)"
-repository = "https://github.com/asmrsh/asm-toml"
+repository = "https://github.com/asmrsh/toml"
 license = "MIT"
 
 [dependencies]
-sys-linux = "^0.1"
-asm-mem = "^0.2"
-asmr-std = "^0.4"
+linux = "^0.2"
+mem = "^0.3"
+std = "^0.5"

@@ -1,10 +1,10 @@
-# asm-toml/toml.inc — Minimal pure x86_64 GAS TOML parser for asmr.toml / asmr.lock
-# Namespace prefix: asm_toml_
+# toml/toml.inc — Minimal pure x86_64 GAS TOML parser for asmr.toml / asmr.lock
+# Namespace prefix: toml_
 
-.ifndef ASM_TOML_INC
-.equ ASM_TOML_INC, 1
+.ifndef TOML_INC
+.equ TOML_INC, 1
 
-.include "asmr-std/mem.inc"
+.include "std/mem.inc"
 
 # rdi = const char *toml_text (NUL-terminated)
 # rsi = const char *section (e.g. "package", "dependencies", "registry")
@@ -12,9 +12,9 @@
 # rcx = char *out_buf
 # r8  = size_t out_cap
 # -> rax = 1 if found (value copied to out_buf, quotes stripped), 0 if not found
-.section .text.asm_toml_get,"axG",@progbits,asm_toml_get,comdat
-.globl asm_toml_get
-asm_toml_get:
+.section .text.toml_get,"axG",@progbits,toml_get,comdat
+.globl toml_get
+toml_get:
     pushq %rbx
     pushq %r12
     pushq %r13
@@ -81,7 +81,7 @@ asm_toml_get:
     # Check if current section == target section
     movq   %rsp, %rdi
     movq   %r13, %rsi
-    call   asmr_std_streq
+    call   std_streq
     testl  %eax, %eax
     jz     .Ltoml_skip_line
 
@@ -217,9 +217,9 @@ asm_toml_get:
 # rdx = callback fn(rdi=key_cstr, rsi=val_cstr, rdx=user_ctx)
 # rcx = void *user_ctx
 # -> rax = number of entries visited
-.section .text.asm_toml_iter_section,"axG",@progbits,asm_toml_iter_section,comdat
-.globl asm_toml_iter_section
-asm_toml_iter_section:
+.section .text.toml_iter_section,"axG",@progbits,toml_iter_section,comdat
+.globl toml_iter_section
+toml_iter_section:
     pushq %rbp
     pushq %rbx
     pushq %r12
@@ -282,7 +282,7 @@ asm_toml_iter_section:
 .Lit_kv:
     movq   %rsp, %rdi
     movq   %r13, %rsi
-    call   asmr_std_streq
+    call   std_streq
     testl  %eax, %eax
     jz     .Lit_skip
 
