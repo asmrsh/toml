@@ -1,6 +1,6 @@
 [package]
 name = "asm-toml"
-version = "0.1.0"
+version = "0.1.1"
 kind = "lib"
 arch = ["x86_64"]
 os = ["linux"]
@@ -13,5 +13,5 @@ license = "MIT"
 
 [dependencies]
 sys-linux = "^0.1"
-asm-mem = "^0.1"
-asmr-std = "^0.3"
+asm-mem = "^0.2"
+asmr-std = "^0.4"
