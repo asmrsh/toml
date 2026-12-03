@@ -4,6 +4,8 @@
 .ifndef TOML_INC
 .equ TOML_INC, 1
 
+.include "gas-macros/elf.inc"
+
 .include "std/mem.inc"
 
 # rdi = const char *toml_text (NUL-terminated)
@@ -12,7 +14,7 @@
 # rcx = char *out_buf
 # r8  = size_t out_cap
 # -> rax = 1 if found (value copied to out_buf, quotes stripped), 0 if not found
-.section .text.toml_get,"axG",@progbits,toml_get,comdat
+.gas_comdat toml_get
 .globl toml_get
 toml_get:
     pushq %rbx
@@ -217,7 +219,7 @@ toml_get:
 # rdx = callback fn(rdi=key_cstr, rsi=val_cstr, rdx=user_ctx)
 # rcx = void *user_ctx
 # -> rax = number of entries visited
-.section .text.toml_iter_section,"axG",@progbits,toml_iter_section,comdat
+.gas_comdat toml_iter_section
 .globl toml_iter_section
 toml_iter_section:
     pushq %rbp

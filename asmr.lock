@@ -14,3 +14,8 @@ cksum = "576c52c6a83c2631a21e8de0c2a9900bbb7ea5adb40d513d67beafa008548b43"
 version = "0.5.0"
 dl = "https://github.com/asmrsh/std/releases/download/v0.5.0/std-0.5.0.tar.gz"
 cksum = "8ae40d05f21ddbb68e6bd0e9a03af4b3cd492fc98fcaa5ad32b00cde0019638f"
+
+[pkg.gas-macros]
+version = "0.1.2"
+dl = "https://github.com/asmrsh/gas-macros/releases/download/v0.1.2/gas-macros-0.1.2.tar.gz"
+cksum = "7b5161c7e0489a72719caf1d8ce423216ab9e19f5b1c9c4c16adc7f525283a65"
