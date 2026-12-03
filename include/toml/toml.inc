@@ -14,6 +14,14 @@
 # rcx = char *out_buf
 # r8  = size_t out_cap
 # -> rax = 1 if found (value copied to out_buf, quotes stripped), 0 if not found
+# Jump if %eax holds a space, tab, CR or LF.
+.macro toml_if_whitespace target
+    .irp char, ' ', '\t', '\r', '\n'
+        cmpl   $\char, %eax
+        je     \target
+    .endr
+.endm
+
 .gas_comdat toml_get
 .globl toml_get
 toml_get:
@@ -37,14 +45,7 @@ toml_get:
     movzbl (%r12), %eax
     testl  %eax, %eax
     jz     .Ltoml_notfound
-    cmpl   $' ', %eax
-    je     11f
-    cmpl   $'\t', %eax
-    je     11f
-    cmpl   $'\r', %eax
-    je     11f
-    cmpl   $'\n', %eax
-    je     11f
+    toml_if_whitespace 11f
     jmp    2f
 11:
     incq   %r12
@@ -242,14 +243,7 @@ toml_iter_section:
     movzbl (%r12), %eax
     testl  %eax, %eax
     jz     .Lit_done
-    cmpl   $' ', %eax
-    je     11f
-    cmpl   $'\t', %eax
-    je     11f
-    cmpl   $'\r', %eax
-    je     11f
-    cmpl   $'\n', %eax
-    je     11f
+    toml_if_whitespace 11f
     jmp    2f
 11:
     incq   %r12
