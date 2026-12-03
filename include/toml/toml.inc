@@ -3,6 +3,7 @@
 
 .ifndef TOML_INC
 .equ TOML_INC, 1
+.include "gas-macros/branch.inc"
 
 .include "gas-macros/elf.inc"
 
@@ -104,18 +105,12 @@ toml_get:
 31:
     # Next char must be space, tab, or '='
     movzbl (%rdi), %eax
-    cmpl   $' ', %eax
-    je     32f
-    cmpl   $'\t', %eax
-    je     32f
+    gas_je_any l, %eax, 32f, $' ', $'\t'
     cmpl   $'=', %eax
     jne    .Ltoml_skip_line
 32:
     movzbl (%rdi), %eax
-    cmpl   $' ', %eax
-    je     321f
-    cmpl   $'\t', %eax
-    je     321f
+    gas_je_any l, %eax, 321f, $' ', $'\t'
     jmp    33f
 321:
     incq   %rdi
@@ -127,10 +122,7 @@ toml_get:
     # Skip whitespace after '='
 34:
     movzbl (%rdi), %eax
-    cmpl   $' ', %eax
-    je     341f
-    cmpl   $'\t', %eax
-    je     341f
+    gas_je_any l, %eax, 341f, $' ', $'\t'
     jmp    35f
 341:
     incq   %rdi
@@ -146,10 +138,7 @@ toml_get:
     movzbl (%rdi), %eax
     testl  %eax, %eax
     jz     352f
-    cmpl   $'"', %eax
-    je     352f
-    cmpl   $'\n', %eax
-    je     352f
+    gas_je_any l, %eax, 352f, $'"', $'\n'
     cmpq   %rdx, %rcx
     jge    352f
     movb   %al, (%r15,%rcx,1)
@@ -169,12 +158,7 @@ toml_get:
     movzbl (%rdi), %eax
     testl  %eax, %eax
     jz     362f
-    cmpl   $'\n', %eax
-    je     362f
-    cmpl   $'\r', %eax
-    je     362f
-    cmpl   $'#', %eax
-    je     362f
+    gas_je_any l, %eax, 362f, $'\n', $'\r', $'#'
     cmpq   %rdx, %rcx
     jge    362f
     movb   %al, (%r15,%rcx,1)
@@ -291,12 +275,7 @@ toml_iter_section:
     jz     .Lit_done
     cmpl   $'\n', %eax
     je     .Lit_skip
-    cmpl   $'=', %eax
-    je     31f
-    cmpl   $' ', %eax
-    je     31f
-    cmpl   $'\t', %eax
-    je     31f
+    gas_je_any l, %eax, 31f, $'=', $' ', $'\t'
     cmpq   $126, %rcx
     jge    30f
     movb   %al, 128(%rsp,%rcx,1)
@@ -311,10 +290,7 @@ toml_iter_section:
     # Advance to '='
 32:
     movzbl (%rbx), %eax
-    cmpl   $' ', %eax
-    je     321f
-    cmpl   $'\t', %eax
-    je     321f
+    gas_je_any l, %eax, 321f, $' ', $'\t'
     jmp    33f
 321:
     incq   %rbx
@@ -325,10 +301,7 @@ toml_iter_section:
     incq   %rbx
 34:
     movzbl (%rbx), %eax
-    cmpl   $' ', %eax
-    je     341f
-    cmpl   $'\t', %eax
-    je     341f
+    gas_je_any l, %eax, 341f, $' ', $'\t'
     jmp    35f
 341:
     incq   %rbx
@@ -342,10 +315,7 @@ toml_iter_section:
     movzbl (%rbx), %eax
     testl  %eax, %eax
     jz     352f
-    cmpl   $'"', %eax
-    je     352f
-    cmpl   $'\n', %eax
-    je     352f
+    gas_je_any l, %eax, 352f, $'"', $'\n'
     cmpq   $126, %rcx
     jge    352f
     movb   %al, 256(%rsp,%rcx,1)
@@ -359,12 +329,7 @@ toml_iter_section:
     movzbl (%rbx), %eax
     testl  %eax, %eax
     jz     362f
-    cmpl   $'\n', %eax
-    je     362f
-    cmpl   $'\r', %eax
-    je     362f
-    cmpl   $'#', %eax
-    je     362f
+    gas_je_any l, %eax, 362f, $'\n', $'\r', $'#'
     cmpq   $126, %rcx
     jge    362f
     movb   %al, 256(%rsp,%rcx,1)
