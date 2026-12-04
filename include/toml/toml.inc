@@ -22,6 +22,16 @@
     gas_je_any l, %eax, \target, $' ', $'\t', $'\r', $'\n'
 .endm
 
+# Advance the cursor and append %al if there is room.
+.macro toml_copy_byte cursor, dst, limit=$126, full=91f
+    cmpq   \limit, %rcx
+    jge    \full
+    movb   %al, \dst
+    incq   %rcx
+91:
+    incq   \cursor
+.endm
+
 # Scan from %r12, storing a bracketed section name at %rsp.
 .macro toml_scan_line end, next_line, skip, key
 1:
@@ -44,12 +54,7 @@
     je     22f
     cmpl   $'\n', %eax
     je     \next_line
-    cmpq   $126, %rcx
-    jge    211f
-    movb   %al, (%rsp,%rcx,1)
-    incq   %rcx
-211:
-    incq   %r12
+    toml_copy_byte %r12, "(%rsp,%rcx,1)"
     jmp    21b
 22:
     movb   $0, (%rsp,%rcx,1)
@@ -61,11 +66,7 @@
 1:
     toml_byte_or_end \cursor, 2f
     gas_je_any l, %eax, 2f, \delimiters
-    cmpq   \limit, %rcx
-    jge    2f
-    movb   %al, \dst
-    incq   %rcx
-    incq   \cursor
+    toml_copy_byte \cursor, "\dst", \limit, 2f
     jmp    1b
 2:
 .endm
@@ -214,12 +215,7 @@ toml_iter_section:
     cmpl   $'\n', %eax
     je     .Lit_skip
     gas_je_any l, %eax, 31f, $'=', $' ', $'\t'
-    cmpq   $126, %rcx
-    jge    30f
-    movb   %al, 128(%rsp,%rcx,1)
-    incq   %rcx
-30:
-    incq   %rbx
+    toml_copy_byte %rbx, "128(%rsp,%rcx,1)"
     jmp    3b
 31:
     movb   $0, 128(%rsp,%rcx,1)
@@ -246,6 +242,7 @@ toml_iter_section:
     ret
 
 .purgem toml_byte_or_end
+.purgem toml_copy_byte
 .purgem toml_scan_line
 .purgem toml_prepare_output
 .purgem toml_read_value
