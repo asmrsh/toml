@@ -62,9 +62,7 @@
 # Copy until a delimiter, NUL, or the output limit. Caller terminates the value.
 .macro toml_copy_value cursor, dst, limit, delimiters:vararg
 1:
-    movzbl (\cursor), %eax
-    testl  %eax, %eax
-    jz     2f
+    toml_byte_or_end \cursor, 2f
     gas_je_any l, %eax, 2f, \delimiters
     cmpq   \limit, %rcx
     jge    2f
@@ -73,6 +71,12 @@
     incq   \cursor
     jmp    1b
 2:
+.endm
+
+.macro toml_copy_out delimiters:vararg
+    xorq   %rcx, %rcx
+    leaq   -1(%rbx), %rdx
+    toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, \delimiters
 .endm
 
 .macro toml_skip_remainder end, next_line
@@ -148,16 +152,12 @@ toml_get: # asmr-api: in: rdi, rsi, rdx, rcx, r8 | clobber: rax, rcx, rdx, rsi, 
     cmpl   $'"', %eax
     jne    36f
     incq   %rdi
-    xorq   %rcx, %rcx
-    leaq   -1(%rbx), %rdx
-    toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, $'"', $'\n'
+    toml_copy_out $'"', $'\n'
     jmp    363f
 
 36:
     # Unquoted value up to newline / '#' / '\r'
-    xorq   %rcx, %rcx
-    leaq   -1(%rbx), %rdx
-    toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, $'\n', $'\r', $'#'
+    toml_copy_out $'\n', $'\r', $'#'
 362:
     # Trim trailing spaces
     testq  %rcx, %rcx
@@ -253,6 +253,7 @@ toml_iter_section:
 
 .purgem toml_byte_or_end
 .purgem toml_scan_line
+.purgem toml_copy_out
 .purgem toml_copy_value
 .purgem toml_skip_remainder
 .purgem toml_match_section
