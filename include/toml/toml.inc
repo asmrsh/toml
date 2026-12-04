@@ -8,7 +8,7 @@
 
 .include "gas-macros/elf.inc"
 
-.include "std/mem.inc"
+.include "mem/mem.inc"
 
 # Load one unsigned byte into %eax and branch on the NUL terminator.
 .macro toml_byte_or_end cursor, target
@@ -110,7 +110,7 @@ toml_get:
     # Check if current section == target section
     movq   %rsp, %rdi
     movq   %r13, %rsi
-    call   std_streq
+    call   mem_streq
     testl  %eax, %eax
     jz     .Ltoml_skip_line
 
@@ -204,7 +204,7 @@ toml_iter_section:
 .Lit_kv:
     movq   %rsp, %rdi
     movq   %r13, %rsi
-    call   std_streq
+    call   mem_streq
     testl  %eax, %eax
     jz     .Lit_skip
 

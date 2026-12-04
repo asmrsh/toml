@@ -14,8 +14,8 @@ license = "MIT"
 [dependencies]
 
 [release.dependencies]
-std = "0.5.5"
 gas-macros = "0.1.9"
+mem = "0.3.1"
 
 [reuse]
 bundle = true
@@ -24,4 +24,4 @@ bundle = true
 "gas-macros/branch.inc" = ["gas_je_any", "gas_je_space_tab", "gas_skip_space_tab"]
 "gas-macros/elf.inc" = [".gas_comdat"]
 "gas-macros/stack.inc" = ["gas_push", "gas_pop"]
-"std/mem.inc" = ["std_streq"]
+"mem/mem.inc" = ["mem_streq"]
