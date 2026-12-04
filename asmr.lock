@@ -18,9 +18,9 @@ cksum = "7c122896d65c20becbbb366ef248118df286865c3425a3ab074a349593772992"
 gas-macros = "^0.1.2"
 
 [pkg.std]
-version = "0.5.2"
-dl = "https://github.com/asmrsh/std/releases/download/v0.5.2/std-0.5.2.tar.gz"
-cksum = "97dc94a499116730646feda653c74047eea447e5e672b17cb09ff2ec357a3b6e"
+version = "0.5.3"
+dl = "https://github.com/asmrsh/std/releases/download/v0.5.3/std-0.5.3.tar.gz"
+cksum = "af980896048850ddf370aa45a87cd8b5295645b95c9d6ac4de42f03e18d29faf"
 
 [pkg.std.deps]
 linux = "^0.2"
