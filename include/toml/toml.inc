@@ -17,12 +17,6 @@
     jz     \target
 .endm
 
-# rdi = const char *toml_text (NUL-terminated)
-# rsi = const char *section (e.g. "package", "dependencies", "registry")
-# rdx = const char *key     (e.g. "name", "version", "assembler")
-# rcx = char *out_buf
-# r8  = size_t out_cap
-# -> rax = 1 if found (value copied to out_buf, quotes stripped), 0 if not found
 # Jump if %eax holds a space, tab, CR or LF.
 .macro toml_if_whitespace target
     .irp char, ' ', '\t', '\r', '\n'
@@ -90,9 +84,29 @@
     jmp    \next_line
 .endm
 
+# Skip entries outside the requested section in %r13.
+.macro toml_match_section skip
+    movq   %rsp, %rdi
+    movq   %r13, %rsi
+    call   mem_streq
+    testl  %eax, %eax
+    jz     \skip
+.endm
+
+# Advance past '=' and surrounding horizontal whitespace.
+.macro toml_to_value cursor, skip
+    gas_skip_space_tab \cursor, %eax
+    cmpl   $'=', %eax
+    jne    \skip
+    incq   \cursor
+    gas_skip_space_tab \cursor, %eax
+.endm
+
+# rdi = TOML C string, rsi = section, rdx = key, rcx = output, r8 = capacity.
+# Returns 1 if found with quotes stripped, or 0 if absent.
 .gas_comdat toml_get
 .globl toml_get
-toml_get:
+toml_get: # asmr-api: in: rdi, rsi, rdx, rcx, r8 | clobber: rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbx, r12, r13, r14, r15 | ret: rax
     gas_push rbx, r12, r13, r14, r15
     subq  $136, %rsp       # [rsp..127] = current section name
 
@@ -107,12 +121,7 @@ toml_get:
     toml_scan_line .Ltoml_notfound, .Ltoml_line, .Ltoml_skip_line, .Ltoml_kv
 
 .Ltoml_kv:
-    # Check if current section == target section
-    movq   %rsp, %rdi
-    movq   %r13, %rsi
-    call   mem_streq
-    testl  %eax, %eax
-    jz     .Ltoml_skip_line
+    toml_match_section .Ltoml_skip_line
 
     # Compare key at %r12 against %r14
     movq   %r12, %rdi
@@ -134,12 +143,7 @@ toml_get:
     cmpl   $'=', %eax
     jne    .Ltoml_skip_line
 32:
-    gas_skip_space_tab %rdi, %eax
-    cmpl   $'=', %eax
-    jne    .Ltoml_skip_line
-    incq   %rdi
-    # Skip whitespace after '='
-    gas_skip_space_tab %rdi, %eax
+    toml_to_value %rdi, .Ltoml_skip_line
     # If quoted string "...", extract inside quotes
     cmpl   $'"', %eax
     jne    36f
@@ -147,9 +151,7 @@ toml_get:
     xorq   %rcx, %rcx
     leaq   -1(%rbx), %rdx
     toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, $'"', $'\n'
-    movb   $0, (%r15,%rcx,1)
-    movl   $1, %eax
-    jmp    .Ltoml_done
+    jmp    363f
 
 36:
     # Unquoted value up to newline / '#' / '\r'
@@ -202,11 +204,7 @@ toml_iter_section:
     toml_scan_line .Lit_done, .Lit_line, .Lit_skip, .Lit_kv
 
 .Lit_kv:
-    movq   %rsp, %rdi
-    movq   %r13, %rsi
-    call   mem_streq
-    testl  %eax, %eax
-    jz     .Lit_skip
+    toml_match_section .Lit_skip
 
     # Parse key up to space/tab/'='
     xorq   %rcx, %rcx
@@ -227,23 +225,17 @@ toml_iter_section:
     movb   $0, 128(%rsp,%rcx,1)
     testq  %rcx, %rcx
     jz     .Lit_skip
-    # Advance to '='
-    gas_skip_space_tab %rbx, %eax
-    cmpl   $'=', %eax
-    jne    .Lit_skip
-    incq   %rbx
-    gas_skip_space_tab %rbx, %eax
+    toml_to_value %rbx, .Lit_skip
     xorq   %rcx, %rcx
     cmpl   $'"', %eax
     jne    36f
     incq   %rbx
     toml_copy_value %rbx, "256(%rsp,%rcx,1)", $126, $'"', $'\n'
-    movb   $0, 256(%rsp,%rcx,1)
     jmp    37f
 36:
     toml_copy_value %rbx, "256(%rsp,%rcx,1)", $126, $'\n', $'\r', $'#'
-    movb   $0, 256(%rsp,%rcx,1)
 37:
+    movb   $0, 256(%rsp,%rcx,1)
     incq   384(%rsp)
     leaq   128(%rsp), %rdi
     leaq   256(%rsp), %rsi
@@ -263,6 +255,8 @@ toml_iter_section:
 .purgem toml_scan_line
 .purgem toml_copy_value
 .purgem toml_skip_remainder
+.purgem toml_match_section
+.purgem toml_to_value
 
 .text
 .endif
