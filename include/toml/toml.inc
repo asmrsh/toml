@@ -31,6 +31,65 @@
     .endr
 .endm
 
+# Scan from %r12, storing a bracketed section name at %rsp.
+.macro toml_scan_line end, next_line, skip, key
+1:
+    toml_byte_or_end %r12, \end
+    toml_if_whitespace 11f
+    jmp    2f
+11:
+    incq   %r12
+    jmp    1b
+2:
+    cmpl   $'#', %eax
+    je     \skip
+    cmpl   $'[', %eax
+    jne    \key
+    incq   %r12
+    xorq   %rcx, %rcx
+21:
+    toml_byte_or_end %r12, \end
+    cmpl   $']', %eax
+    je     22f
+    cmpl   $'\n', %eax
+    je     \next_line
+    cmpq   $126, %rcx
+    jge    211f
+    movb   %al, (%rsp,%rcx,1)
+    incq   %rcx
+211:
+    incq   %r12
+    jmp    21b
+22:
+    movb   $0, (%rsp,%rcx,1)
+    jmp    \skip
+.endm
+
+# Copy until a delimiter, NUL, or the output limit. Caller terminates the value.
+.macro toml_copy_value cursor, dst, limit, delimiters:vararg
+1:
+    movzbl (\cursor), %eax
+    testl  %eax, %eax
+    jz     2f
+    gas_je_any l, %eax, 2f, \delimiters
+    cmpq   \limit, %rcx
+    jge    2f
+    movb   %al, \dst
+    incq   %rcx
+    incq   \cursor
+    jmp    1b
+2:
+.endm
+
+.macro toml_skip_remainder end, next_line
+1:
+    toml_byte_or_end %r12, \end
+    incq   %r12
+    cmpl   $'\n', %eax
+    jne    1b
+    jmp    \next_line
+.endm
+
 .gas_comdat toml_get
 .globl toml_get
 toml_get:
@@ -45,41 +104,7 @@ toml_get:
     movb  $0, (%rsp)       # current section = ""
 
 .Ltoml_line:
-    # Skip leading whitespace
-1:
-    toml_byte_or_end %r12, .Ltoml_notfound
-    toml_if_whitespace 11f
-    jmp    2f
-11:
-    incq   %r12
-    jmp    1b
-
-2:
-    # Comment line?
-    cmpl   $'#', %eax
-    je     .Ltoml_skip_line
-
-    # Section header [section]?
-    cmpl   $'[', %eax
-    jne    .Ltoml_kv
-    incq   %r12
-    xorq   %rcx, %rcx
-21:
-    toml_byte_or_end %r12, .Ltoml_notfound
-    cmpl   $']', %eax
-    je     22f
-    cmpl   $'\n', %eax
-    je     .Ltoml_line
-    cmpq   $126, %rcx
-    jge    211f
-    movb   %al, (%rsp,%rcx,1)
-    incq   %rcx
-211:
-    incq   %r12
-    jmp    21b
-22:
-    movb   $0, (%rsp,%rcx,1)
-    jmp    .Ltoml_skip_line
+    toml_scan_line .Ltoml_notfound, .Ltoml_line, .Ltoml_skip_line, .Ltoml_kv
 
 .Ltoml_kv:
     # Check if current section == target section
@@ -121,18 +146,7 @@ toml_get:
     incq   %rdi
     xorq   %rcx, %rcx
     leaq   -1(%rbx), %rdx
-351:
-    movzbl (%rdi), %eax
-    testl  %eax, %eax
-    jz     352f
-    gas_je_any l, %eax, 352f, $'"', $'\n'
-    cmpq   %rdx, %rcx
-    jge    352f
-    movb   %al, (%r15,%rcx,1)
-    incq   %rcx
-    incq   %rdi
-    jmp    351b
-352:
+    toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, $'"', $'\n'
     movb   $0, (%r15,%rcx,1)
     movl   $1, %eax
     jmp    .Ltoml_done
@@ -141,17 +155,7 @@ toml_get:
     # Unquoted value up to newline / '#' / '\r'
     xorq   %rcx, %rcx
     leaq   -1(%rbx), %rdx
-361:
-    movzbl (%rdi), %eax
-    testl  %eax, %eax
-    jz     362f
-    gas_je_any l, %eax, 362f, $'\n', $'\r', $'#'
-    cmpq   %rdx, %rcx
-    jge    362f
-    movb   %al, (%r15,%rcx,1)
-    incq   %rcx
-    incq   %rdi
-    jmp    361b
+    toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, $'\n', $'\r', $'#'
 362:
     # Trim trailing spaces
     testq  %rcx, %rcx
@@ -166,11 +170,7 @@ toml_get:
     jmp    .Ltoml_done
 
 .Ltoml_skip_line:
-    toml_byte_or_end %r12, .Ltoml_notfound
-    incq   %r12
-    cmpl   $'\n', %eax
-    jne    .Ltoml_skip_line
-    jmp    .Ltoml_line
+    toml_skip_remainder .Ltoml_notfound, .Ltoml_line
 
 .Ltoml_notfound:
     xorl   %eax, %eax
@@ -199,37 +199,7 @@ toml_iter_section:
     movq  $0, 384(%rsp)
 
 .Lit_line:
-1:
-    toml_byte_or_end %r12, .Lit_done
-    toml_if_whitespace 11f
-    jmp    2f
-11:
-    incq   %r12
-    jmp    1b
-
-2:
-    cmpl   $'#', %eax
-    je     .Lit_skip
-    cmpl   $'[', %eax
-    jne    .Lit_kv
-    incq   %r12
-    xorq   %rcx, %rcx
-21:
-    toml_byte_or_end %r12, .Lit_done
-    cmpl   $']', %eax
-    je     22f
-    cmpl   $'\n', %eax
-    je     .Lit_line
-    cmpq   $126, %rcx
-    jge    211f
-    movb   %al, 0(%rsp,%rcx,1)
-    incq   %rcx
-211:
-    incq   %r12
-    jmp    21b
-22:
-    movb   $0, 0(%rsp,%rcx,1)
-    jmp    .Lit_skip
+    toml_scan_line .Lit_done, .Lit_line, .Lit_skip, .Lit_kv
 
 .Lit_kv:
     movq   %rsp, %rdi
@@ -267,32 +237,11 @@ toml_iter_section:
     cmpl   $'"', %eax
     jne    36f
     incq   %rbx
-351:
-    movzbl (%rbx), %eax
-    testl  %eax, %eax
-    jz     352f
-    gas_je_any l, %eax, 352f, $'"', $'\n'
-    cmpq   $126, %rcx
-    jge    352f
-    movb   %al, 256(%rsp,%rcx,1)
-    incq   %rcx
-    incq   %rbx
-    jmp    351b
-352:
+    toml_copy_value %rbx, "256(%rsp,%rcx,1)", $126, $'"', $'\n'
     movb   $0, 256(%rsp,%rcx,1)
     jmp    37f
 36:
-    movzbl (%rbx), %eax
-    testl  %eax, %eax
-    jz     362f
-    gas_je_any l, %eax, 362f, $'\n', $'\r', $'#'
-    cmpq   $126, %rcx
-    jge    362f
-    movb   %al, 256(%rsp,%rcx,1)
-    incq   %rcx
-    incq   %rbx
-    jmp    36b
-362:
+    toml_copy_value %rbx, "256(%rsp,%rcx,1)", $126, $'\n', $'\r', $'#'
     movb   $0, 256(%rsp,%rcx,1)
 37:
     incq   384(%rsp)
@@ -302,11 +251,7 @@ toml_iter_section:
     call   *%r14
 
 .Lit_skip:
-    toml_byte_or_end %r12, .Lit_done
-    incq   %r12
-    cmpl   $'\n', %eax
-    jne    .Lit_skip
-    jmp    .Lit_line
+    toml_skip_remainder .Lit_done, .Lit_line
 
 .Lit_done:
     movq   384(%rsp), %rax
@@ -315,6 +260,9 @@ toml_iter_section:
     ret
 
 .purgem toml_byte_or_end
+.purgem toml_scan_line
+.purgem toml_copy_value
+.purgem toml_skip_remainder
 
 .text
 .endif
