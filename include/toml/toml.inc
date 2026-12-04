@@ -19,10 +19,7 @@
 
 # Jump if %eax holds a space, tab, CR or LF.
 .macro toml_if_whitespace target
-    .irp char, ' ', '\t', '\r', '\n'
-        cmpl   $\char, %eax
-        je     \target
-    .endr
+    gas_je_any l, %eax, \target, $' ', $'\t', $'\r', $'\n'
 .endm
 
 # Scan from %r12, storing a bracketed section name at %rsp.
