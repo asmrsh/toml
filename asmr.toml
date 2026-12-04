@@ -18,6 +18,7 @@ gas-macros = "0.1.9"
 mem = "0.3.1"
 
 [reuse]
+code_fingerprints = true
 bundle = true
 
 [reuse.includes]
