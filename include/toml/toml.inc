@@ -102,29 +102,16 @@ toml_get:
 31:
     # Next char must be space, tab, or '='
     movzbl (%rdi), %eax
-    gas_je_any l, %eax, 32f, $' ', $'\t'
+    gas_je_space_tab l, %eax, 32f
     cmpl   $'=', %eax
     jne    .Ltoml_skip_line
 32:
-    movzbl (%rdi), %eax
-    gas_je_any l, %eax, 321f, $' ', $'\t'
-    jmp    33f
-321:
-    incq   %rdi
-    jmp    32b
-33:
+    gas_skip_space_tab %rdi, %eax
     cmpl   $'=', %eax
     jne    .Ltoml_skip_line
     incq   %rdi
     # Skip whitespace after '='
-34:
-    movzbl (%rdi), %eax
-    gas_je_any l, %eax, 341f, $' ', $'\t'
-    jmp    35f
-341:
-    incq   %rdi
-    jmp    34b
-35:
+    gas_skip_space_tab %rdi, %eax
     # If quoted string "...", extract inside quotes
     cmpl   $'"', %eax
     jne    36f
@@ -276,25 +263,11 @@ toml_iter_section:
     testq  %rcx, %rcx
     jz     .Lit_skip
     # Advance to '='
-32:
-    movzbl (%rbx), %eax
-    gas_je_any l, %eax, 321f, $' ', $'\t'
-    jmp    33f
-321:
-    incq   %rbx
-    jmp    32b
-33:
+    gas_skip_space_tab %rbx, %eax
     cmpl   $'=', %eax
     jne    .Lit_skip
     incq   %rbx
-34:
-    movzbl (%rbx), %eax
-    gas_je_any l, %eax, 341f, $' ', $'\t'
-    jmp    35f
-341:
-    incq   %rbx
-    jmp    34b
-35:
+    gas_skip_space_tab %rbx, %eax
     xorq   %rcx, %rcx
     cmpl   $'"', %eax
     jne    36f

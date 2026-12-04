@@ -15,7 +15,7 @@ license = "MIT"
 linux = "^0.2"
 mem = "^0.3"
 std = "^0.5"
-gas-macros = "^0.1.6"
+gas-macros = "^0.1.9"
 
 [reuse]
 bundle = true
