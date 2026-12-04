@@ -3,6 +3,7 @@
 
 .ifndef TOML_INC
 .equ TOML_INC, 1
+.include "gas-macros/stack.inc"
 .include "gas-macros/branch.inc"
 
 .include "gas-macros/elf.inc"
@@ -26,11 +27,7 @@
 .gas_comdat toml_get
 .globl toml_get
 toml_get:
-    pushq %rbx
-    pushq %r12
-    pushq %r13
-    pushq %r14
-    pushq %r15
+    gas_push rbx, r12, r13, r14, r15
     subq  $136, %rsp       # [rsp..127] = current section name
 
     movq  %rdi, %r12       # cursor
@@ -191,11 +188,7 @@ toml_get:
     xorl   %eax, %eax
 .Ltoml_done:
     addq   $136, %rsp
-    popq   %r15
-    popq   %r14
-    popq   %r13
-    popq   %r12
-    popq   %rbx
+    gas_pop r15, r14, r13, r12, rbx
     ret
 
 # Iterate all key = "val" entries in a [section]
@@ -207,12 +200,7 @@ toml_get:
 .gas_comdat toml_iter_section
 .globl toml_iter_section
 toml_iter_section:
-    pushq %rbp
-    pushq %rbx
-    pushq %r12
-    pushq %r13
-    pushq %r14
-    pushq %r15
+    gas_push rbp, rbx, r12, r13, r14, r15
     subq  $408, %rsp       # [0..127]=cur_sec, [128..255]=key, [256..383]=val, [384]=count
 
     movq  %rdi, %r12       # cursor
@@ -357,12 +345,7 @@ toml_iter_section:
 .Lit_done:
     movq   384(%rsp), %rax
     addq   $408, %rsp
-    popq   %r15
-    popq   %r14
-    popq   %r13
-    popq   %r12
-    popq   %rbx
-    popq   %rbp
+    gas_pop r15, r14, r13, r12, rbx, rbp
     ret
 
 .text
