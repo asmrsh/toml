@@ -116,10 +116,11 @@
     gas_skip_space_tab \cursor, %eax
 .endm
 
+.globl toml_get, toml_iter_section
+
 # rdi = TOML C string, rsi = section, rdx = key, rcx = output, r8 = capacity.
 # Returns 1 if found with quotes stripped, or 0 if absent.
 .gas_comdat toml_get
-.globl toml_get
 toml_get: # asmr-api: in: rdi, rsi, rdx, rcx, r8 | clobber: rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11, rbx, r12, r13, r14, r15 | ret: rax
     gas_push rbx, r12, r13, r14, r15
     subq  $136, %rsp       # [rsp..127] = current section name
@@ -189,7 +190,6 @@ toml_get: # asmr-api: in: rdi, rsi, rdx, rcx, r8 | clobber: rax, rcx, rdx, rsi, 
 # rcx = void *user_ctx
 # -> rax = number of entries visited
 .gas_comdat toml_iter_section
-.globl toml_iter_section
 toml_iter_section:
     gas_push rbp, rbx, r12, r13, r14, r15
     subq  $408, %rsp       # [0..127]=cur_sec, [128..255]=key, [256..383]=val, [384]=count
