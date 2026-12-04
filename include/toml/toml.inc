@@ -70,10 +70,22 @@
 2:
 .endm
 
-.macro toml_copy_out delimiters:vararg
+.macro toml_prepare_output
     xorq   %rcx, %rcx
     leaq   -1(%rbx), %rdx
-    toml_copy_value %rdi, "(%r15,%rcx,1)", %rdx, \delimiters
+.endm
+
+# Quoted values jump past the caller's unquoted-value handling.
+.macro toml_read_value cursor, dst, limit, quoted_done, prepare=
+    cmpl   $'"', %eax
+    jne    .Ltoml_unquoted_\@
+    incq   \cursor
+    \prepare
+    toml_copy_value \cursor, "\dst", \limit, $'"', $'\n'
+    jmp    \quoted_done
+.Ltoml_unquoted_\@:
+    \prepare
+    toml_copy_value \cursor, "\dst", \limit, $'\n', $'\r', $'#'
 .endm
 
 .macro toml_skip_remainder end, next_line
@@ -145,16 +157,7 @@ toml_get: # asmr-api: in: rdi, rsi, rdx, rcx, r8 | clobber: rax, rcx, rdx, rsi, 
     jne    .Ltoml_skip_line
 32:
     toml_to_value %rdi, .Ltoml_skip_line
-    # If quoted string "...", extract inside quotes
-    cmpl   $'"', %eax
-    jne    36f
-    incq   %rdi
-    toml_copy_out $'"', $'\n'
-    jmp    363f
-
-36:
-    # Unquoted value up to newline / '#' / '\r'
-    toml_copy_out $'\n', $'\r', $'#'
+    toml_read_value %rdi, "(%r15,%rcx,1)", %rdx, 363f, toml_prepare_output
 362:
     # Trim trailing spaces
     testq  %rcx, %rcx
@@ -224,13 +227,7 @@ toml_iter_section:
     jz     .Lit_skip
     toml_to_value %rbx, .Lit_skip
     xorq   %rcx, %rcx
-    cmpl   $'"', %eax
-    jne    36f
-    incq   %rbx
-    toml_copy_value %rbx, "256(%rsp,%rcx,1)", $126, $'"', $'\n'
-    jmp    37f
-36:
-    toml_copy_value %rbx, "256(%rsp,%rcx,1)", $126, $'\n', $'\r', $'#'
+    toml_read_value %rbx, "256(%rsp,%rcx,1)", $126, 37f
 37:
     movb   $0, 256(%rsp,%rcx,1)
     incq   384(%rsp)
@@ -250,7 +247,8 @@ toml_iter_section:
 
 .purgem toml_byte_or_end
 .purgem toml_scan_line
-.purgem toml_copy_out
+.purgem toml_prepare_output
+.purgem toml_read_value
 .purgem toml_copy_value
 .purgem toml_skip_remainder
 .purgem toml_match_section
