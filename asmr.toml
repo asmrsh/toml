@@ -12,10 +12,16 @@ repository = "https://github.com/asmrsh/toml"
 license = "MIT"
 
 [dependencies]
-linux = "^0.2"
-mem = "^0.3"
-std = "^0.5"
-gas-macros = "^0.1.9"
+
+[release.dependencies]
+std = "0.5.5"
+gas-macros = "0.1.9"
 
 [reuse]
 bundle = true
+
+[reuse.includes]
+"gas-macros/branch.inc" = ["gas_je_any", "gas_je_space_tab", "gas_skip_space_tab"]
+"gas-macros/elf.inc" = [".gas_comdat"]
+"gas-macros/stack.inc" = ["gas_push", "gas_pop"]
+"std/mem.inc" = ["std_streq"]
