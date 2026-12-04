@@ -10,6 +10,13 @@
 
 .include "std/mem.inc"
 
+# Load one unsigned byte into %eax and branch on the NUL terminator.
+.macro toml_byte_or_end cursor, target
+    movzbl (\cursor), %eax
+    testl  %eax, %eax
+    jz     \target
+.endm
+
 # rdi = const char *toml_text (NUL-terminated)
 # rsi = const char *section (e.g. "package", "dependencies", "registry")
 # rdx = const char *key     (e.g. "name", "version", "assembler")
@@ -40,9 +47,7 @@ toml_get:
 .Ltoml_line:
     # Skip leading whitespace
 1:
-    movzbl (%r12), %eax
-    testl  %eax, %eax
-    jz     .Ltoml_notfound
+    toml_byte_or_end %r12, .Ltoml_notfound
     toml_if_whitespace 11f
     jmp    2f
 11:
@@ -60,9 +65,7 @@ toml_get:
     incq   %r12
     xorq   %rcx, %rcx
 21:
-    movzbl (%r12), %eax
-    testl  %eax, %eax
-    jz     .Ltoml_notfound
+    toml_byte_or_end %r12, .Ltoml_notfound
     cmpl   $']', %eax
     je     22f
     cmpl   $'\n', %eax
@@ -163,9 +166,7 @@ toml_get:
     jmp    .Ltoml_done
 
 .Ltoml_skip_line:
-    movzbl (%r12), %eax
-    testl  %eax, %eax
-    jz     .Ltoml_notfound
+    toml_byte_or_end %r12, .Ltoml_notfound
     incq   %r12
     cmpl   $'\n', %eax
     jne    .Ltoml_skip_line
@@ -199,9 +200,7 @@ toml_iter_section:
 
 .Lit_line:
 1:
-    movzbl (%r12), %eax
-    testl  %eax, %eax
-    jz     .Lit_done
+    toml_byte_or_end %r12, .Lit_done
     toml_if_whitespace 11f
     jmp    2f
 11:
@@ -216,9 +215,7 @@ toml_iter_section:
     incq   %r12
     xorq   %rcx, %rcx
 21:
-    movzbl (%r12), %eax
-    testl  %eax, %eax
-    jz     .Lit_done
+    toml_byte_or_end %r12, .Lit_done
     cmpl   $']', %eax
     je     22f
     cmpl   $'\n', %eax
@@ -245,9 +242,7 @@ toml_iter_section:
     xorq   %rcx, %rcx
     movq   %r12, %rbx
 3:
-    movzbl (%rbx), %eax
-    testl  %eax, %eax
-    jz     .Lit_done
+    toml_byte_or_end %rbx, .Lit_done
     cmpl   $'\n', %eax
     je     .Lit_skip
     gas_je_any l, %eax, 31f, $'=', $' ', $'\t'
@@ -307,9 +302,7 @@ toml_iter_section:
     call   *%r14
 
 .Lit_skip:
-    movzbl (%r12), %eax
-    testl  %eax, %eax
-    jz     .Lit_done
+    toml_byte_or_end %r12, .Lit_done
     incq   %r12
     cmpl   $'\n', %eax
     jne    .Lit_skip
@@ -320,6 +313,8 @@ toml_iter_section:
     addq   $408, %rsp
     gas_pop r15, r14, r13, r12, rbx, rbp
     ret
+
+.purgem toml_byte_or_end
 
 .text
 .endif
